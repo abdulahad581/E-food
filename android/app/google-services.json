@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "553159864790",
+    "project_id": "e-fooodie",
+    "storage_bucket": "e-fooodie.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:553159864790:android:9eb53882021cc36447b477",
+        "android_client_info": {
+          "package_name": "A.Ahad.e_fooodie"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD20NiZpNWCxVCy85BlbFq4bfR4dDsjAJQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
