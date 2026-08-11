@@ -1,3 +1,4 @@
+import 'dart:convert'; // 👈 Base64 decode karne ke liye lazmi hai
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/food_item.dart';
@@ -6,7 +7,10 @@ import '../../providers/customer/cart_provider.dart';
 class FoodDetailScreen extends ConsumerStatefulWidget {
   final FoodItem foodItem;
 
-  const FoodDetailScreen({super.key, required this.foodItem});
+  const FoodDetailScreen({
+    super.key,
+    required this.foodItem,
+  });
 
   @override
   ConsumerState<FoodDetailScreen> createState() => _FoodDetailScreenState();
@@ -15,66 +19,103 @@ class FoodDetailScreen extends ConsumerStatefulWidget {
 class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
   int _quantity = 1;
 
+  // 🖼️ Base64 Image & URL Image Helper Function
+  Widget _buildFoodImage(String imageUrl) {
+    if (imageUrl.isEmpty) {
+      return _buildPlaceholder();
+    }
+
+    // 1️⃣ Agar Base64 Data Image hai (data:image/...)
+    if (imageUrl.startsWith('data:image')) {
+      try {
+        final base64String = imageUrl.split(',').last;
+        final bytes = base64Decode(base64String);
+        return Image.memory(
+          bytes,
+          width: double.infinity,
+          height: 250,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
+        );
+      } catch (e) {
+        print('❌ Base64 decode error: $e');
+        return _buildPlaceholder();
+      }
+    }
+
+    // 2️⃣ Agar Normal Web Link hai (http/https)
+    return Image.network(
+      imageUrl,
+      width: double.infinity,
+      height: 250,
+      fit: BoxFit.cover,
+      loadingBuilder: (context, child, loadingProgress) {
+        if (loadingProgress == null) return child;
+        return Container(
+          height: 250,
+          color: const Color(0xFFE21B70).withOpacity(0.05),
+          child: const Center(
+            child: CircularProgressIndicator(
+              color: Color(0xFFE21B70),
+            ),
+          ),
+        );
+      },
+      errorBuilder: (context, error, stackTrace) {
+        print('❌ Image Error: $error');
+        return _buildPlaceholder();
+      },
+    );
+  }
+
+  Widget _buildPlaceholder() {
+    return Container(
+      height: 250,
+      color: const Color(0xFFE21B70).withOpacity(0.1),
+      child: Center(
+        child: Icon(
+          Icons.restaurant_menu,
+          size: 80,
+          color: const Color(0xFFE21B70).withOpacity(0.3),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cartNotifier = ref.read(cartProvider.notifier);
-    final foodItem = widget.foodItem;
+    final totalPrice = widget.foodItem.price * _quantity;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF222222)),
-          onPressed: () {
-            if (!mounted) return;
-            Navigator.pop(context);
-          },
-        ),
-        title: Text(
-          foodItem.name,
-          style: const TextStyle(
-            color: Color(0xFF222222),
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-          ),
+          icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF222222)),
+          onPressed: () => Navigator.pop(context),
         ),
       ),
+      extendBodyBehindAppBar: true,
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Food Image Placeholder
-            Container(
-              height: 200,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE21B70).withOpacity(0.1),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-              ),
-              child: Center(
-                child: Icon(
-                  Icons.restaurant,
-                  size: 80,
-                  color: const Color(0xFFE21B70).withOpacity(0.3),
-                ),
-              ),
-            ),
+            // 🟢 Top Badi Image (Ab Base64 Image Dikhayega)
+            _buildFoodImage(widget.foodItem.imageUrl),
 
-            // Food Details
             Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Title & Price
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Expanded(
                         child: Text(
-                          foodItem.name,
+                          widget.foodItem.name,
                           style: const TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
@@ -83,9 +124,9 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
                         ),
                       ),
                       Text(
-                        '\$${foodItem.price.toStringAsFixed(2)}',
+                        '\$${widget.foodItem.price.toStringAsFixed(2)}',
                         style: const TextStyle(
-                          fontSize: 24,
+                          fontSize: 22,
                           fontWeight: FontWeight.bold,
                           color: Color(0xFFE21B70),
                         ),
@@ -93,58 +134,33 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-
-                  // Category
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE21B70).withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      foodItem.category,
-                      style: const TextStyle(
-                        color: Color(0xFFE21B70),
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
+                  Text(
+                    widget.foodItem.category,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.grey[600],
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                   const SizedBox(height: 16),
-
-                  // Availability
                   Row(
                     children: [
                       Icon(
-                        foodItem.isAvailable
-                            ? Icons.check_circle
-                            : Icons.cancel,
-                        color: foodItem.isAvailable
-                            ? const Color(0xFF2ECC71)
-                            : Colors.red,
-                        size: 20,
+                        Icons.check_circle,
+                        color: widget.foodItem.isAvailable ? Colors.green : Colors.red,
+                        size: 18,
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                       Text(
-                        foodItem.isAvailable
-                            ? 'Available'
-                            : 'Currently Unavailable',
+                        widget.foodItem.isAvailable ? 'Available' : 'Out of Stock',
                         style: TextStyle(
-                          fontSize: 14,
-                          color: foodItem.isAvailable
-                              ? const Color(0xFF2ECC71)
-                              : Colors.red,
-                          fontWeight: FontWeight.w500,
+                          color: widget.foodItem.isAvailable ? Colors.green : Colors.red,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-
-                  // Description
+                  const SizedBox(height: 20),
                   const Text(
                     'Description',
                     style: TextStyle(
@@ -155,170 +171,75 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Delicious ${foodItem.name.toLowerCase()} prepared with fresh ingredients. '
-                        'Perfect for any occasion. Order now and enjoy!',
+                    'Delicious ${widget.foodItem.name} prepared with fresh ingredients. Perfect for any occasion. Order now and enjoy!',
                     style: TextStyle(
                       fontSize: 14,
                       color: Colors.grey[600],
                       height: 1.5,
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 30),
 
-                  // Variations
-                  if (foodItem.variations != null && foodItem.variations!.isNotEmpty) ...[
-                    const Text(
-                      'Variations',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF222222),
+                  // Quantity Selector
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Quantity',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF222222),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: foodItem.variations!.map((variation) {
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
+                      Row(
+                        children: [
+                          IconButton(
+                            onPressed: _quantity > 1
+                                ? () => setState(() => _quantity--)
+                                : null,
+                            icon: const Icon(Icons.remove_circle_outline),
+                            color: const Color(0xFFE21B70),
                           ),
-                          decoration: BoxDecoration(
-                            color: Colors.grey[100],
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: Colors.grey[300]!,
+                          Text(
+                            '$_quantity',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                          child: Text(
-                            variation,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey[700],
-                            ),
+                          IconButton(
+                            onPressed: () => setState(() => _quantity++),
+                            icon: const Icon(Icons.add_circle),
+                            color: const Color(0xFFE21B70),
                           ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 20),
-                  ],
-
-                  // ✅ Quantity Selector
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Quantity',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF222222),
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            // Decrease Button
-                            GestureDetector(
-                              onTap: () {
-                                if (!mounted) return;
-                                setState(() {
-                                  if (_quantity > 1) _quantity--;
-                                });
-                              },
-                              child: CircleAvatar(
-                                radius: 18,
-                                backgroundColor: _quantity > 1
-                                    ? const Color(0xFFE21B70)
-                                    : Colors.grey[300],
-                                child: Icon(
-                                  Icons.remove,
-                                  color: _quantity > 1
-                                      ? Colors.white
-                                      : Colors.grey[600],
-                                  size: 20,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Text(
-                              _quantity.toString(),
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF222222),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            // Increase Button
-                            GestureDetector(
-                              onTap: () {
-                                if (!mounted) return;
-                                setState(() {
-                                  _quantity++;
-                                });
-                              },
-                              child: const CircleAvatar(
-                                radius: 18,
-                                backgroundColor: Color(0xFFE21B70),
-                                child: Icon(
-                                  Icons.add,
-                                  color: Colors.white,
-                                  size: 20,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 30),
 
                   // Add to Cart Button
                   SizedBox(
                     width: double.infinity,
+                    height: 54,
                     child: ElevatedButton(
-                      onPressed: () {
-                        if (!mounted) return;
-
+                      onPressed: widget.foodItem.isAvailable
+                          ? () {
                         for (int i = 0; i < _quantity; i++) {
-                          cartNotifier.addToCart(foodItem);
+                          cartNotifier.addToCart(widget.foodItem);
                         }
-
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text(
-                              '${_quantity}x ${foodItem.name} added to cart! 🎉',
-                            ),
+                            content: Text('Added $_quantity x ${widget.foodItem.name} to cart'),
                             backgroundColor: const Color(0xFF2ECC71),
-                            duration: const Duration(seconds: 2),
                           ),
                         );
-
-                        Future.delayed(const Duration(milliseconds: 300), () {
-                          if (!mounted) return;
-                          Navigator.pop(context);
-                        });
-                      },
+                        Navigator.pop(context);
+                      }
+                          : null,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFE21B70),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -327,13 +248,14 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.shopping_cart),
+                          const Icon(Icons.shopping_cart, color: Colors.white),
                           const SizedBox(width: 8),
                           Text(
-                            'Add to Cart  •  \$${(foodItem.price * _quantity).toStringAsFixed(2)}',
+                            'Add to Cart  •  \$${totalPrice.toStringAsFixed(2)}',
                             style: const TextStyle(
                               fontSize: 16,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
                             ),
                           ),
                         ],

@@ -29,20 +29,26 @@ class AdminOrderCardWidget extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // 🔴 FIXED: Row Overflow Issue (Line 32 Fixed with Expanded)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Order #${order.orderId}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF222222),
+              Expanded(
+                child: Text(
+                  'Order #${order.orderId.length > 8 ? order.orderId.substring(0, 8) : order.orderId}',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF222222),
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
+                  horizontal: 10,
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
@@ -54,7 +60,7 @@ class AdminOrderCardWidget extends ConsumerWidget {
                   style: TextStyle(
                     color: _getStatusColor(order.orderStatus),
                     fontWeight: FontWeight.w600,
-                    fontSize: 12,
+                    fontSize: 11,
                   ),
                 ),
               ),
@@ -62,11 +68,15 @@ class AdminOrderCardWidget extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           _buildInfoRow(Icons.person, 'Customer', order.customerName),
-          _buildInfoRow(Icons.phone, 'Customer Phone', order.customerPhone ?? 'N/A'),
-          _buildInfoRow(Icons.restaurant, 'Restaurant', order.restaurantName ?? 'N/A'),
-          _buildInfoRow(Icons.phone, 'Restaurant Phone', order.restaurantPhone ?? 'N/A'),
+          _buildInfoRow(
+              Icons.phone, 'Customer Phone', order.customerPhone ?? 'N/A'),
+          _buildInfoRow(
+              Icons.restaurant, 'Restaurant', order.restaurantName ?? 'N/A'),
+          _buildInfoRow(
+              Icons.phone, 'Restaurant Phone', order.restaurantPhone ?? 'N/A'),
           _buildInfoRow(Icons.motorcycle, 'Rider', order.riderName ?? 'N/A'),
-          _buildInfoRow(Icons.phone, 'Rider Phone', order.riderPhone ?? 'N/A'),
+          _buildInfoRow(
+              Icons.phone, 'Rider Phone', order.riderPhone ?? 'N/A'),
           const SizedBox(height: 8),
           Text(
             'Total: \$${order.totalBill.toStringAsFixed(2)}',
@@ -80,8 +90,10 @@ class AdminOrderCardWidget extends ConsumerWidget {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: order.orderStatus != 'delivered'
-                  ? () => _showForceCompleteDialog(context, order, adminNotifier)
+              onPressed: order.orderStatus.toLowerCase() != 'delivered' &&
+                  order.orderStatus.toLowerCase() != 'completed'
+                  ? () =>
+                  _showForceCompleteDialog(context, order, adminNotifier)
                   : null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFE21B70),
@@ -105,17 +117,19 @@ class AdminOrderCardWidget extends ConsumerWidget {
     );
   }
 
+  // 🔴 FIXED: Info Row Overflow Safe Layout
   Widget _buildInfoRow(IconData icon, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, size: 16, color: Colors.grey[600]),
           const SizedBox(width: 8),
           Text(
             '$label: ',
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: Colors.grey[700],
             ),
@@ -124,9 +138,11 @@ class AdminOrderCardWidget extends ConsumerWidget {
             child: Text(
               value,
               style: const TextStyle(
-                fontSize: 14,
+                fontSize: 13,
                 color: Color(0xFF222222),
               ),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 2,
             ),
           ),
         ],
@@ -135,7 +151,7 @@ class AdminOrderCardWidget extends ConsumerWidget {
   }
 
   Color _getStatusColor(String status) {
-    switch (status) {
+    switch (status.toLowerCase()) {
       case 'pending':
         return const Color(0xFFF39C12);
       case 'preparing':
@@ -143,6 +159,7 @@ class AdminOrderCardWidget extends ConsumerWidget {
       case 'en_route':
         return const Color(0xFF3498DB);
       case 'delivered':
+      case 'completed':
         return const Color(0xFF2ECC71);
       default:
         return Colors.grey;
@@ -152,7 +169,7 @@ class AdminOrderCardWidget extends ConsumerWidget {
   void _showForceCompleteDialog(
       BuildContext context,
       AdminOrderModel order,
-      AdminNotifier adminNotifier,
+      dynamic adminNotifier,
       ) {
     showDialog(
       context: context,

@@ -15,32 +15,72 @@ import 'screens/rider/rider_dashboard.dart';
 import 'screens/admin/admin_dashboard_wrapper.dart';
 import 'providers/customer/user_provider.dart';
 
+late final FirebaseDatabase regionalDatabase;
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   try {
-    // Check if Firebase app already exists
+    FirebaseApp app;
     if (Firebase.apps.isEmpty) {
-      await Firebase.initializeApp(
+      app = await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform,
       );
       print('✅ Firebase initialized successfully!');
     } else {
-      print('✅ Firebase already initialized!');
+      app = Firebase.app();
+      print('✅ Using existing Firebase app!');
     }
 
-    // 🌐 Realtime Database URL ko Regional Endpoint (Asia) par point kar rahe hain:
+    // Regional Instance Connection
+    regionalDatabase = FirebaseDatabase.instanceFor(
+      app: app,
+      databaseURL: "https://e-fooodie-default-rtdb.asia-southeast1.firebasedatabase.app",
+    );
+
     FirebaseDatabase.instance.databaseURL =
     "https://e-fooodie-default-rtdb.asia-southeast1.firebasedatabase.app";
 
   } catch (e) {
     print('⚠️ Firebase initialization error: $e');
-    if (Firebase.apps.isNotEmpty) {
-      print('✅ Using existing Firebase app');
-    }
   }
 
   runApp(const ProviderScope(child: EFoodieApp()));
+}
+
+// 🟢 EDITED: Ab yahan sirf aapki Image show hogi, bilkul bhi Icons show nahi honge
+class SplashScreen extends StatelessWidget {
+  const SplashScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Image.asset(
+              'assets/images/E-Foodie.png',
+              width: 180,
+              height: 180,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) {
+                // Debug console mein exact error print hoga
+                print('❌ Image load error: $error');
+                // Icon ki jagah bilkul blank rakh diya hai taakay koi icon show na ho
+                return const SizedBox(width: 180, height: 180);
+              },
+            ),
+            const SizedBox(height: 30),
+            const CircularProgressIndicator(
+              color: Color(0xFFE21B70),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class AuthWrapper extends ConsumerStatefulWidget {
@@ -74,7 +114,6 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
       }
     }
 
-    // ✅ Real-time auth state listener
     FirebaseAuth.instance.authStateChanges().listen((User? user) async {
       if (!mounted) return;
 
@@ -151,11 +190,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
-        ),
-      );
+      return const SplashScreen();
     }
     return _homeWidget ?? const OnboardingScreen();
   }

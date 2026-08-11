@@ -1,9 +1,10 @@
+import 'dart:convert'; // 👈 Base64 images decode karne ke liye lazmi hai
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/food_item.dart';
 import '../../providers/customer/user_provider.dart';
 import '../../providers/customer/cart_provider.dart';
-import '../../providers/restaurant/restaurant_menu_provider.dart';  // ✅ ADD THIS
+import '../../providers/restaurant/restaurant_menu_provider.dart';
 import 'cart_screen.dart';
 import 'profile_screen.dart';
 import 'order_tracking_screen.dart';
@@ -33,7 +34,7 @@ class _HomeMenuScreenState extends ConsumerState<HomeMenuScreen> {
     final userProfile = ref.watch(userProvider);
     final cartItems = ref.watch(cartProvider);
     final cartNotifier = ref.read(cartProvider.notifier);
-    final menuItems = ref.watch(restaurantMenuProvider); // ✅ Auto-updates
+    final menuItems = ref.watch(restaurantMenuProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
@@ -93,7 +94,7 @@ class _HomeMenuScreenState extends ConsumerState<HomeMenuScreen> {
       body: IndexedStack(
         index: _currentIndex,
         children: [
-          _buildMenuGrid(context, cartNotifier, menuItems), // ✅ Uses menuItems
+          _buildMenuGrid(context, cartNotifier, menuItems),
           const OrderTrackingScreen(),
           const ProfileScreen(),
         ],
@@ -164,7 +165,7 @@ class _HomeMenuScreenState extends ConsumerState<HomeMenuScreen> {
         crossAxisCount: 2,
         crossAxisSpacing: 16,
         mainAxisSpacing: 16,
-        childAspectRatio: 0.7,
+        childAspectRatio: 0.65,
       ),
       itemCount: menuItems.length,
       itemBuilder: (context, index) {
@@ -187,7 +188,7 @@ class _HomeMenuScreenState extends ConsumerState<HomeMenuScreen> {
   }
 }
 
-// ✅ Menu Item Card
+// 🟢 FIX: Base64 Images + URL Images Support
 class _MenuItemCard extends StatelessWidget {
   final FoodItem item;
   final VoidCallback onAddToCart;
@@ -196,6 +197,63 @@ class _MenuItemCard extends StatelessWidget {
     required this.item,
     required this.onAddToCart,
   });
+
+  // 🖼️ Base64 aur Normal Link dono ko handle karne wala logic
+  Widget _buildFoodImage(String imageUrl) {
+    if (imageUrl.isEmpty) {
+      return _buildPlaceholder();
+    }
+
+    // 1️⃣ Agar Base64 Data Image hai (data:image/...)
+    if (imageUrl.startsWith('data:image')) {
+      try {
+        final base64String = imageUrl.split(',').last;
+        final bytes = base64Decode(base64String);
+        return Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
+        );
+      } catch (e) {
+        print('❌ Base64 decode error: $e');
+        return _buildPlaceholder();
+      }
+    }
+
+    // 2️⃣ Agar Normal Web Link hai (http/https)
+    return Image.network(
+      imageUrl,
+      fit: BoxFit.cover,
+      loadingBuilder: (context, child, loadingProgress) {
+        if (loadingProgress == null) return child;
+        return Container(
+          color: const Color(0xFFE21B70).withOpacity(0.05),
+          child: const Center(
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: Color(0xFFE21B70),
+            ),
+          ),
+        );
+      },
+      errorBuilder: (context, error, stackTrace) {
+        print('❌ Image Error: $error');
+        return _buildPlaceholder();
+      },
+    );
+  }
+
+  Widget _buildPlaceholder() {
+    return Container(
+      color: Colors.grey[200],
+      child: const Center(
+        child: Text(
+          'No Image',
+          style: TextStyle(fontSize: 10, color: Colors.grey),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -222,35 +280,29 @@ class _MenuItemCard extends StatelessWidget {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              height: 100,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE21B70).withOpacity(0.1),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-              ),
-              child: Center(
-                child: Icon(
-                  Icons.restaurant,
-                  size: 40,
-                  color: const Color(0xFFE21B70).withOpacity(0.3),
-                ),
+            // Image render karne ke liye updated helper function call kiya
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              child: SizedBox(
+                height: 110,
+                width: double.infinity,
+                child: _buildFoodImage(item.imageUrl),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     item.name,
                     style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       color: Color(0xFF222222),
                     ),
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
@@ -262,7 +314,7 @@ class _MenuItemCard extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 1),
                   Text(
                     item.category,
                     style: TextStyle(
@@ -280,12 +332,12 @@ class _MenuItemCard extends StatelessWidget {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFE21B70),
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        padding: const EdgeInsets.symmetric(vertical: 4),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
                         elevation: 0,
-                        minimumSize: const Size(double.infinity, 28),
+                        minimumSize: const Size(double.infinity, 26),
                       ),
                       child: const Text(
                         'Add to Cart',

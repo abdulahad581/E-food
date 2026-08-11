@@ -15,26 +15,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final List<OnboardingPanel> _panels = const [
     OnboardingPanel(
       title: 'Premium Culinary Selection',
-      description: 'Access a curated network of top-rated restaurants with authentic cuisine and premium ingredients.',
-      imageAsset: 'assets/images/culinary_selection.png',
+      description:
+      'Access a curated network of top-rated restaurants with authentic cuisine and premium ingredients.',
+      imageAsset: 'assets/images/fork and spon.jpg',
       backgroundColor: Color(0xFFFFF0F5),
     ),
     OnboardingPanel(
       title: 'Live Kitchen Engineering',
-      description: 'Real-time preparation tracking with hygiene certifications and transparent cooking processes.',
-      imageAsset: 'assets/images/kitchen_engineering.png',
+      description:
+      'Real-time preparation tracking with hygiene certifications and transparent cooking processes.',
+      imageAsset: 'assets/images/fridge.jpg',
       backgroundColor: Color(0xFFF0FFF4),
     ),
     OnboardingPanel(
       title: 'Accelerated Courier Networks',
-      description: 'Live GPS tracking of your rider with accurate ETA and route optimization technology.',
-      imageAsset: 'assets/images/courier_network.png',
+      description:
+      'Live GPS tracking of your rider with accurate ETA and route optimization technology.',
+      imageAsset: 'assets/images/delivary.jpg',
       backgroundColor: Color(0xFFF0F8FF),
     ),
     OnboardingPanel(
       title: 'Super Admin Direct Oversight',
-      description: 'Full ecosystem visibility with real-time monitoring and safety deployment protocols.',
-      imageAsset: 'assets/images/admin_oversight.png',
+      description:
+      'Full ecosystem visibility with real-time monitoring and safety deployment protocols.',
+      imageAsset: 'assets/images/admin.jpg',
       backgroundColor: Color(0xFFFFF5F0),
     ),
   ];
@@ -73,8 +77,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            height: 250,
+            height: 350,
             width: double.infinity,
+            clipBehavior: Clip.antiAlias, // Rounded borders ke liye
             decoration: BoxDecoration(
               color: Colors.white.withOpacity(0.5),
               borderRadius: BorderRadius.circular(24),
@@ -86,10 +91,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
               ],
             ),
-            child: Icon(
-              _getIconForPanel(panel.title),
-              size: 120,
-              color: const Color(0xFFE21B70),
+            // ✅ FIX: Icon ki jagah Image.asset use kia gaya hai
+            child: Image.asset(
+              panel.imageAsset,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) {
+                // Image na milne ki soorat mein fallback Icon
+                return Icon(
+                  _getIconForPanel(panel.title),
+                  size: 120,
+                  color: const Color(0xFFE21B70),
+                );
+              },
             ),
           ),
           const SizedBox(height: 40),
@@ -160,7 +173,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ElevatedButton(
             onPressed: () {
               if (_currentPage == _panels.length - 1) {
-                // Clear slider stack and load authentication
                 Navigator.pushReplacementNamed(context, '/login');
               } else {
                 _pageController.nextPage(

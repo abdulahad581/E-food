@@ -1,65 +1,69 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../providers/customer/user_provider.dart';
-import '../../providers/customer/cart_provider.dart';
-import '../../providers/rider/rider_order_provider.dart';
-import 'tabs/available_jobs_tab.dart';
-import 'tabs/rider_profile_tab.dart';
-
-class RiderDashboard extends ConsumerStatefulWidget {
+class RiderDashboard extends StatefulWidget {
   const RiderDashboard({super.key});
 
   @override
-  ConsumerState<RiderDashboard> createState() => _RiderDashboardState();
+  State<RiderDashboard> createState() => _RiderDashboardState();
 }
 
-class _RiderDashboardState extends ConsumerState<RiderDashboard> {
-  int _currentIndex = 0;
+class _RiderDashboardState extends State<RiderDashboard> {
+  // 🌐 Database Regional Instance URL
+  static const String rtdbUrl =
+      "https://e-fooodie-default-rtdb.asia-southeast1.firebasedatabase.app";
 
-  @override
-  void initState() {
-    super.initState();
-    // ✅ Load available deliveries for rider
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(riderOrderProvider.notifier).loadAvailableDeliveries();
-    });
-  }
-
-  // 🗺️ Customer ki location par Google Maps Navigation kholne ke liye
+  // 🗺️ Google Maps Navigation Function
   Future<void> _openGoogleMaps(double lat, double lng) async {
-    if (lat == 0.0 && lng == 0.0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Invalid location coordinates')),
-      );
+    if (lat == 0.0 || lng == 0.0) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('⚠️ Valid location coordinates not available'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
       return;
     }
 
-    final googleMapsUrl = Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
-    if (await canLaunchUrl(googleMapsUrl)) {
-      await launchUrl(googleMapsUrl, mode: LaunchMode.externalApplication);
-    } else {
+    final Uri googleMapsUrl = Uri.parse('google.navigation:q=$lat,$lng&mode=d');
+    final Uri webMapsUrl =
+    Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
+
+    try {
+      if (await canLaunchUrl(googleMapsUrl)) {
+        await launchUrl(googleMapsUrl);
+      } else if (await canLaunchUrl(webMapsUrl)) {
+        await launchUrl(webMapsUrl, mode: LaunchMode.externalApplication);
+      } else {
+        throw 'Could not launch maps';
+      }
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open Google Maps')),
+          SnackBar(
+            content: Text('❌ Error launching maps: $e'),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     }
   }
 
-  // 💰 Delivery Complete karke Paise Admin Ledger mein transfer karne ke liye
+  // 🏁 Complete Delivery Function
   Future<void> _completeDelivery(String orderKey, double totalAmount) async {
-    final dbRef = FirebaseDatabase.instance.ref();
+    final dbRef = FirebaseDatabase.instanceFor(
+      app: Firebase.app(),
+      databaseURL: rtdbUrl,
+    ).ref();
 
     try {
-      // 1. Order aur Delivery Status complete karein
       await dbRef.child('deliveries/$orderKey').update({'status': 'completed'});
-      await dbRef.child('orders/$orderKey').update({'orderStatus': 'delivered'});
+      await dbRef.child('orders/$orderKey').update({'orderStatus': 'delivered', 'status': 'completed'});
 
-      // 2. 💸 Money Transaction: Admin Earnings increment karein
       final adminEarningsRef = dbRef.child('admin/dashboard/totalEarnings');
       await adminEarningsRef.runTransaction((mutableData) {
         double currentTotal = (mutableData as num?)?.toDouble() ?? 0.0;
@@ -69,7 +73,7 @@ class _RiderDashboardState extends ConsumerState<RiderDashboard> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('✅ Delivery completed! Money sent to Admin ledger.'),
+            content: Text('✅ Delivery marked as completed!'),
             backgroundColor: Colors.green,
           ),
         );
@@ -86,105 +90,86 @@ class _RiderDashboardState extends ConsumerState<RiderDashboard> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          'E-Foodie Rider 🏍️',
-          style: TextStyle(
-            color: Color(0xFF222222),
-            fontWeight: FontWeight.bold,
-            fontSize: 20,
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            color: Colors.red,
-            onPressed: () => _handleLogout(context, ref),
-          ),
-        ],
-      ),
-      body: IndexedStack(
-        index: _currentIndex,
-        children: [
-          // 📍 TAB 1: Available & Active Delivery Jobs with Live Stream
-          _buildAvailableJobsWithNavigation(),
-
-          // 👤 TAB 2: Rider Profile
-          const RiderProfileTab(),
-        ],
-      ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        selectedItemColor: const Color(0xFFE21B70),
-        unselectedItemColor: Colors.grey,
-        showUnselectedLabels: true,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.work_outline),
-            label: 'Available Jobs',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            label: 'Profile',
-          ),
-        ],
-      ),
-    );
-  }
-
-  // 📦 Stream Widget: Live Location Orders Displaying (Fixed Parsing Logic)
+  // 📦 Stream Widget: Both 'orders' & 'deliveries' Node Supported
   Widget _buildAvailableJobsWithNavigation() {
-    return StreamBuilder(
-      stream: FirebaseDatabase.instance.ref('deliveries').onValue,
-      builder: (context, AsyncSnapshot<DatabaseEvent> snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+    return StreamBuilder<DatabaseEvent>(
+      stream: FirebaseDatabase.instanceFor(
+        app: Firebase.app(),
+        databaseURL: rtdbUrl,
+      ).ref().onValue,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Text(
+              'Error loading orders: ${snapshot.error}',
+              style: const TextStyle(color: Colors.red),
+            ),
+          );
         }
 
-        if (snapshot.hasError) {
-          return Center(child: Text('Error: ${snapshot.error}'));
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 12),
+                Text('Fetching active orders...'),
+              ],
+            ),
+          );
         }
 
         if (!snapshot.hasData || snapshot.data?.snapshot.value == null) {
-          return const Center(child: Text('No active delivery requests right now'));
+          return const Center(
+            child: Text(
+              'No active delivery requests right now',
+              style: TextStyle(fontSize: 16, color: Colors.grey),
+            ),
+          );
         }
 
         List<Map<String, dynamic>> deliveries = [];
 
         try {
-          final rawData = snapshot.data!.snapshot.value;
+          final rootMap = snapshot.data!.snapshot.value;
 
-          if (rawData is Map) {
-            rawData.forEach((key, value) {
-              if (value is Map) {
-                final Map<String, dynamic> delivery = Map<String, dynamic>.from(value);
-                // Node key save kar rahe hain taake update operations mein help mile
-                delivery['nodeKey'] = key.toString();
+          if (rootMap is Map) {
+            // Check 'deliveries' or 'orders' node dynamically
+            final ordersData = rootMap['deliveries'] ?? rootMap['orders'];
 
-                // Sirf non-completed orders filter kar rahe hain
-                if (delivery['status'] != 'completed') {
-                  deliveries.add(delivery);
+            if (ordersData is Map) {
+              ordersData.forEach((key, value) {
+                if (value is Map) {
+                  final Map<String, dynamic> delivery =
+                  Map<String, dynamic>.from(value);
+                  delivery['nodeKey'] = key.toString();
+
+                  final status = (delivery['status'] ??
+                      delivery['orderStatus'] ??
+                      'pending')
+                      .toString()
+                      .toLowerCase();
+
+                  // Exclude completed or delivered orders
+                  if (status != 'completed' && status != 'delivered') {
+                    deliveries.add(delivery);
+                  }
                 }
-              }
-            });
+              });
+            }
           }
         } catch (e) {
           debugPrint('❌ Data parsing error: $e');
         }
 
         if (deliveries.isEmpty) {
-          return const Center(child: Text('No active delivery requests right now'));
+          return const Center(
+            child: Text(
+              'No active delivery requests right now',
+              style: TextStyle(fontSize: 16, color: Colors.grey),
+            ),
+          );
         }
 
         return ListView.builder(
@@ -192,18 +177,28 @@ class _RiderDashboardState extends ConsumerState<RiderDashboard> {
           padding: const EdgeInsets.all(16),
           itemBuilder: (context, index) {
             final delivery = deliveries[index];
-            final String orderKey = delivery['nodeKey'] ?? delivery['orderId'] ?? '';
-            final String displayOrderId = delivery['orderId']?.toString() ?? orderKey;
+            final String orderKey =
+                delivery['nodeKey'] ?? delivery['orderId'] ?? '';
+            final String displayOrderId =
+                delivery['orderId']?.toString() ?? orderKey;
 
-            final double customerLat = (delivery['customerLat'] as num?)?.toDouble() ?? 0.0;
-            final double customerLng = (delivery['customerLng'] as num?)?.toDouble() ?? 0.0;
-            final double totalAmount = (delivery['totalAmount'] as num?)?.toDouble() ?? 0.0;
-            final String customerAddress = delivery['customerAddress']?.toString() ?? 'Address not found';
+            final double customerLat =
+                (delivery['customerLat'] as num?)?.toDouble() ?? 0.0;
+            final double customerLng =
+                (delivery['customerLng'] as num?)?.toDouble() ?? 0.0;
+            final double totalAmount =
+                (delivery['totalAmount'] as num?)?.toDouble() ?? 0.0;
+            final String customerAddress =
+                delivery['customerAddress']?.toString() ??
+                    delivery['address']?.toString() ??
+                    'Address not found';
 
             return Card(
               elevation: 3,
               margin: const EdgeInsets.only(bottom: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
@@ -214,7 +209,10 @@ class _RiderDashboardState extends ConsumerState<RiderDashboard> {
                       children: [
                         Text(
                           'Order #${displayOrderId.length > 8 ? displayOrderId.substring(0, 8) : displayOrderId}',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
                         ),
                         Text(
                           '\$${totalAmount.toStringAsFixed(2)}',
@@ -228,36 +226,41 @@ class _RiderDashboardState extends ConsumerState<RiderDashboard> {
                     ),
                     const Divider(),
 
-                    // 🏪 Restaurant
+                    // 🏪 Restaurant Name
                     Text(
                       'From: ${delivery['restaurantName'] ?? 'Restaurant'}',
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 8),
 
-                    // 🏠 Customer Shared Location & Address
+                    // 🏠 Customer Location & Address
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.location_on, color: Colors.green, size: 20),
+                        const Icon(Icons.location_on,
+                            color: Colors.green, size: 20),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            'To: ${delivery['customerName'] ?? 'Customer'}\n$customerAddress',
-                            style: TextStyle(color: Colors.grey[800], fontSize: 13),
+                            'To: ${delivery['customerName'] ?? delivery['userName'] ?? 'Customer'}\n$customerAddress',
+                            style: TextStyle(
+                              color: Colors.grey[800],
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 16),
 
-                    // 🛠️ Navigation & Completion Action Buttons
+                    // 🛠️ Action Buttons
                     Row(
                       children: [
-                        // 🗺️ Google Maps Button
+                        // 🗺️ Google Maps Navigation
                         Expanded(
                           child: ElevatedButton.icon(
-                            onPressed: () => _openGoogleMaps(customerLat, customerLng),
+                            onPressed: () =>
+                                _openGoogleMaps(customerLat, customerLng),
                             icon: const Icon(Icons.navigation, size: 18),
                             label: const Text('Navigate'),
                             style: ElevatedButton.styleFrom(
@@ -268,10 +271,11 @@ class _RiderDashboardState extends ConsumerState<RiderDashboard> {
                         ),
                         const SizedBox(width: 8),
 
-                        // 🏁 Complete Order Button
+                        // 🏁 Complete Order
                         Expanded(
                           child: ElevatedButton.icon(
-                            onPressed: () => _completeDelivery(orderKey, totalAmount),
+                            onPressed: () =>
+                                _completeDelivery(orderKey, totalAmount),
                             icon: const Icon(Icons.check_circle, size: 18),
                             label: const Text('Complete'),
                             style: ElevatedButton.styleFrom(
@@ -292,22 +296,17 @@ class _RiderDashboardState extends ConsumerState<RiderDashboard> {
     );
   }
 
-  void _handleLogout(BuildContext context, WidgetRef ref) async {
-    try {
-      await FirebaseAuth.instance.signOut();
-      ref.read(userProvider.notifier).resetUser();
-      ref.read(cartProvider.notifier).clearCart();
-      if (!mounted) return;
-      Navigator.pushReplacementNamed(context, '/login');
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Logout failed: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Rider Dashboard',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        centerTitle: true,
+      ),
+      body: _buildAvailableJobsWithNavigation(),
+    );
   }
 }
