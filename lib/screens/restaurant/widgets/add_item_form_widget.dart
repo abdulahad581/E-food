@@ -22,7 +22,7 @@ class ManageMenuTab extends ConsumerWidget {
           const AddItemFormWidget(restaurantId: currentRestaurantId),
           const Divider(height: 1),
 
-          // ✅ Menu List (Expanded ki jagah ListView shrinkWrap & physics ke sath)
+          // ✅ Menu List
           menuItems.isEmpty
               ? const Padding(
             padding: EdgeInsets.all(32.0),
@@ -37,8 +37,8 @@ class ManageMenuTab extends ConsumerWidget {
             ),
           )
               : ListView.builder(
-            shrinkWrap: true, // 👈 2. ShrinkWrap true kiya taake overflow na ho
-            physics: const NeverScrollableScrollPhysics(), // 👈 3. Parent ScrollView handle karega
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
             itemCount: menuItems.length,
             itemBuilder: (context, index) {
@@ -57,109 +57,159 @@ class ManageMenuTab extends ConsumerWidget {
                     ),
                   ],
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // ✅ Image/Icon
-                    Container(
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE21B70).withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Center(
-                        child: Icon(
-                          Icons.restaurant,
-                          size: 24,
-                          color: const Color(0xFFE21B70).withOpacity(0.5),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // ✅ Image/Icon
+                        Container(
+                          width: 50,
+                          height: 50,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE21B70).withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Center(
+                            child: Icon(
+                              Icons.restaurant,
+                              size: 24,
+                              color: const Color(0xFFE21B70).withOpacity(0.5),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
+                        const SizedBox(width: 12),
 
-                    // ✅ Details
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        // ✅ Basic Details (Name, Price, Category)
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.name,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF222222),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '\$${item.price.toStringAsFixed(2)}',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: Color(0xFFE21B70),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                item.category,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey[500],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        // ✅ Availability Toggle
+                        Switch(
+                          value: item.isAvailable,
+                          onChanged: (_) {
+                            menuNotifier.toggleAvailability(item.id);
+                          },
+                          activeColor: const Color(0xFF2ECC71),
+                          inactiveThumbColor: Colors.grey,
+                          inactiveTrackColor: Colors.grey[300],
+                        ),
+
+                        // ✅ Delete Button
+                        IconButton(
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: Color(0xFFE74C3C),
+                          ),
+                          onPressed: () {
+                            showDialog(
+                              context: context,
+                              builder: (context) => AlertDialog(
+                                title: const Text('Delete Item'),
+                                content: const Text(
+                                  'Are you sure you want to delete this item?',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(context),
+                                    child: const Text('Cancel'),
+                                  ),
+                                  TextButton(
+                                    onPressed: () {
+                                      menuNotifier.deleteFoodItem(item.id);
+                                      Navigator.pop(context);
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Item deleted! 🗑️'),
+                                          backgroundColor: Colors.red,
+                                        ),
+                                      );
+                                    },
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: const Color(0xFFE74C3C),
+                                    ),
+                                    child: const Text('Delete'),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+
+                    // 🟢 1. Item Description Section
+                    if (item.description.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      const Divider(height: 12),
+                      Text(
+                        item.description,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.grey[700],
+                          height: 1.3,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+
+                    // 🟢 2. Restaurant Location Section
+                    if (item.restaurantAddress.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Row(
                         children: [
-                          Text(
-                            item.name,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF222222),
-                            ),
+                          const Icon(
+                            Icons.location_on,
+                            size: 14,
+                            color: Color(0xFFE21B70),
                           ),
-                          Text(
-                            '\$${item.price.toStringAsFixed(2)}',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              color: Color(0xFFE21B70),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            item.category,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey[500],
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              item.restaurantAddress,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey[600],
+                                fontWeight: FontWeight.w500,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
                       ),
-                    ),
-
-                    // ✅ Availability Toggle
-                    Switch(
-                      value: item.isAvailable,
-                      onChanged: (_) {
-                        menuNotifier.toggleAvailability(item.id);
-                      },
-                      activeColor: const Color(0xFF2ECC71),
-                      inactiveThumbColor: Colors.grey,
-                      inactiveTrackColor: Colors.grey[300],
-                    ),
-
-                    // ✅ Delete Button
-                    IconButton(
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        color: Color(0xFFE74C3C),
-                      ),
-                      onPressed: () {
-                        showDialog(
-                          context: context,
-                          builder: (context) => AlertDialog(
-                            title: const Text('Delete Item'),
-                            content: const Text(
-                              'Are you sure you want to delete this item?',
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(context),
-                                child: const Text('Cancel'),
-                              ),
-                              TextButton(
-                                onPressed: () {
-                                  menuNotifier.deleteFoodItem(item.id);
-                                  Navigator.pop(context);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Item deleted! 🗑️'),
-                                      backgroundColor: Colors.red,
-                                    ),
-                                  );
-                                },
-                                style: TextButton.styleFrom(
-                                  foregroundColor: const Color(0xFFE74C3C),
-                                ),
-                                child: const Text('Delete'),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
+                    ],
                   ],
                 ),
               );

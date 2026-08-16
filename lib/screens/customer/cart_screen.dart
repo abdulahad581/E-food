@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_database/firebase_database.dart'; // 👈 Added Firebase RTDB Direct Entry
 import '../../models/customer/cart_item.dart';
 import '../../providers/customer/cart_provider.dart';
 import '../../providers/customer/user_provider.dart';
@@ -169,7 +170,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(),
+            CircularProgressIndicator(color: Color(0xFFE21B70)),
             SizedBox(height: 16),
             Text('Processing Order...'),
           ],
@@ -185,26 +186,48 @@ class _CartScreenState extends ConsumerState<CartScreen> {
 
       final cartItems = ref.read(cartProvider);
       final userProfile = ref.read(userProvider);
+      final orderId = 'order_${DateTime.now().millisecondsSinceEpoch}';
 
-      // ✅ Create order in RTDB
+      // 1️⃣ Customer Order Object
       final orderData = {
+        'orderId': orderId,
         'userId': user.uid,
         'userEmail': userProfile.email,
         'userName': userProfile.name,
         'customerName': userProfile.name,
         'items': cartItems.map((item) => item.foodItem.toMap()).toList(),
         'total': total,
-        'status': 'pending',
+        'status': 'available', // 🟢 Rider ke liye status 'available' set kia
         'paymentStatus': 'pending',
         'createdAt': DateTime.now().toIso8601String(),
       };
 
-      final orderId = 'order_${DateTime.now().millisecondsSinceEpoch}';
+      // ✅ 1. Orders Node Mein Save Karein
       await RTDBService.createOrder(orderId, orderData);
+
+      // 🟢 2. DELIVERIES NODE MEIN SAVING (Is se Rider Ko Order Dikhayega)
+      final deliveryData = {
+        'deliveryId': orderId,
+        'orderId': orderId,
+        'restaurantName': 'Main Restaurant', // Restaurant Name
+        'customerName': userProfile.name.isNotEmpty ? userProfile.name : 'Customer',
+        'restaurantLat': 34.1986, // Restaurant Coordinates
+        'restaurantLng': 72.0404,
+        'customerLat': 34.1920,   // Customer Coordinates
+        'customerLng': 72.0200,
+        'status': 'available',    // Status MUST be 'available'
+        'createdAt': DateTime.now().toIso8601String(),
+      };
+
+      await FirebaseDatabase.instance
+          .ref('deliveries/$orderId')
+          .set(deliveryData);
 
       // ✅ Clear cart
       ref.read(cartProvider.notifier).clearCart();
-      Navigator.pop(context);
+
+      if (!mounted) return;
+      Navigator.pop(context); // Close dialog
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -214,7 +237,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         ),
       );
 
-      if (!mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -223,7 +245,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      Navigator.pop(context);
+      Navigator.pop(context); // Close dialog
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Order Failed: ${e.toString()}'),
@@ -232,7 +254,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         ),
       );
     }
-  }}
+  }
+}
 
 class _CartItemCard extends StatelessWidget {
   final CartItem cartItem;

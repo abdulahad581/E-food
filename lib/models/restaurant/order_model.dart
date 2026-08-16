@@ -5,6 +5,9 @@ class OrderModel {
   final String userId;
   final String restaurantId;
   final String customerName;
+  final String deliveryAddress;
+  final String? riderId;
+  final String? riderName;
   final List<FoodItem> itemsList;
   final double totalBill;
   final String orderStatus;
@@ -16,6 +19,9 @@ class OrderModel {
     required this.userId,
     required this.restaurantId,
     required this.customerName,
+    required this.deliveryAddress,
+    this.riderId,
+    this.riderName,
     required this.itemsList,
     required this.totalBill,
     required this.orderStatus,
@@ -29,9 +35,13 @@ class OrderModel {
       userId: map['userId'] ?? '',
       restaurantId: map['restaurantId'] ?? '',
       customerName: map['customerName'] ?? '',
+      deliveryAddress: map['deliveryAddress'] ?? 'No Address Provided',
+      riderId: map['riderId'],
+      riderName: map['riderName'],
       itemsList: (map['items'] as List<dynamic>?)
-          ?.map((item) => FoodItem.fromMap(item))
-          .toList() ?? [],
+          ?.map((item) => FoodItem.fromMap(Map<String, dynamic>.from(item)))
+          .toList() ??
+          [],
       totalBill: (map['total'] ?? 0.0).toDouble(),
       orderStatus: map['status'] ?? 'pending',
       paymentStatus: map['paymentStatus'] ?? 'pending',
@@ -45,6 +55,9 @@ class OrderModel {
       'userId': userId,
       'restaurantId': restaurantId,
       'customerName': customerName,
+      'deliveryAddress': deliveryAddress,
+      'riderId': riderId,
+      'riderName': riderName,
       'items': itemsList.map((item) => item.toMap()).toList(),
       'total': totalBill,
       'status': orderStatus,
@@ -58,6 +71,9 @@ class OrderModel {
     String? userId,
     String? restaurantId,
     String? customerName,
+    String? deliveryAddress,
+    String? riderId,
+    String? riderName,
     List<FoodItem>? itemsList,
     double? totalBill,
     String? orderStatus,
@@ -69,6 +85,9 @@ class OrderModel {
       userId: userId ?? this.userId,
       restaurantId: restaurantId ?? this.restaurantId,
       customerName: customerName ?? this.customerName,
+      deliveryAddress: deliveryAddress ?? this.deliveryAddress,
+      riderId: riderId ?? this.riderId,
+      riderName: riderName ?? this.riderName,
       itemsList: itemsList ?? this.itemsList,
       totalBill: totalBill ?? this.totalBill,
       orderStatus: orderStatus ?? this.orderStatus,

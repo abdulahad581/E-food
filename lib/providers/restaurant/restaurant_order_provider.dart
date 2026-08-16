@@ -31,7 +31,7 @@ class RestaurantOrderNotifier extends StateNotifier<List<OrderModel>> {
             totalBill: (value['total'] ?? 0.0).toDouble(),
             orderStatus: value['status'] ?? 'pending',
             paymentStatus: value['paymentStatus'] ?? 'pending',
-            createdAt: value['createdAt'] ?? DateTime.now().toIso8601String(),
+            createdAt: value['createdAt'] ?? DateTime.now().toIso8601String(), deliveryAddress: '',
           );
         }).toList();
         state = orders;

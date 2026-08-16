@@ -1,4 +1,4 @@
-import 'dart:convert'; // 👈 Base64 images decode karne ke liye lazmi hai
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/food_item.dart';
@@ -24,7 +24,7 @@ class _HomeMenuScreenState extends ConsumerState<HomeMenuScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final restaurantId = 'rest_001';
+      const restaurantId = 'rest_001';
       ref.read(restaurantMenuProvider.notifier).loadMenu(restaurantId);
     });
   }
@@ -165,7 +165,7 @@ class _HomeMenuScreenState extends ConsumerState<HomeMenuScreen> {
         crossAxisCount: 2,
         crossAxisSpacing: 16,
         mainAxisSpacing: 16,
-        childAspectRatio: 0.65,
+        childAspectRatio: 0.52, // 🟢 Aspect ratio adjust kiya taake description aur location overflow na ho
       ),
       itemCount: menuItems.length,
       itemBuilder: (context, index) {
@@ -188,7 +188,7 @@ class _HomeMenuScreenState extends ConsumerState<HomeMenuScreen> {
   }
 }
 
-// 🟢 FIX: Base64 Images + URL Images Support
+// 🟢 Base64 Images + Description + Location Display
 class _MenuItemCard extends StatelessWidget {
   final FoodItem item;
   final VoidCallback onAddToCart;
@@ -198,13 +198,11 @@ class _MenuItemCard extends StatelessWidget {
     required this.onAddToCart,
   });
 
-  // 🖼️ Base64 aur Normal Link dono ko handle karne wala logic
   Widget _buildFoodImage(String imageUrl) {
     if (imageUrl.isEmpty) {
       return _buildPlaceholder();
     }
 
-    // 1️⃣ Agar Base64 Data Image hai (data:image/...)
     if (imageUrl.startsWith('data:image')) {
       try {
         final base64String = imageUrl.split(',').last;
@@ -220,7 +218,6 @@ class _MenuItemCard extends StatelessWidget {
       }
     }
 
-    // 2️⃣ Agar Normal Web Link hai (http/https)
     return Image.network(
       imageUrl,
       fit: BoxFit.cover,
@@ -281,11 +278,10 @@ class _MenuItemCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Image render karne ke liye updated helper function call kiya
             ClipRRect(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
               child: SizedBox(
-                height: 110,
+                height: 100,
                 width: double.infinity,
                 child: _buildFoodImage(item.imageUrl),
               ),
@@ -314,21 +310,52 @@ class _MenuItemCard extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 1),
-                  Text(
-                    item.category,
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: Colors.grey[500],
+
+                  // 🟢 1. Item Description Display
+                  if (item.description.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      item.description,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: Colors.grey[600],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
+                  ],
+
+                  // 🟢 2. Restaurant Address / Location Display
+                  if (item.restaurantAddress.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.location_on,
+                          size: 10,
+                          color: Color(0xFFE21B70),
+                        ),
+                        const SizedBox(width: 2),
+                        Expanded(
+                          child: Text(
+                            item.restaurantAddress,
+                            style: TextStyle(
+                              fontSize: 9,
+                              color: Colors.grey[500],
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+
                   const SizedBox(height: 6),
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed: () {
-                        onAddToCart();
-                      },
+                      onPressed: onAddToCart,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFE21B70),
                         foregroundColor: Colors.white,

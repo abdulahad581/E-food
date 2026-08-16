@@ -6,6 +6,8 @@ class FoodItem extends Equatable {
   final double price;
   final String category;
   final String imageUrl;
+  final String description; // 🟢 Added Description
+  final String restaurantAddress; // 🟢 Added Location / Address
   final bool isAvailable;
   final List<String>? variations; // FUTURE-PROOF: Extensible customization mapping
 
@@ -15,6 +17,8 @@ class FoodItem extends Equatable {
     required this.price,
     required this.category,
     required this.imageUrl,
+    this.description = '', // Default empty string
+    this.restaurantAddress = '', // Default empty string
     this.isAvailable = true,
     this.variations,
   });
@@ -26,6 +30,8 @@ class FoodItem extends Equatable {
       price: (map['price'] ?? 0.0).toDouble(),
       category: map['category'] ?? '',
       imageUrl: map['imageUrl'] ?? '',
+      description: map['description'] ?? '', // 🟢 Map se read karein
+      restaurantAddress: map['restaurantAddress'] ?? '', // 🟢 Map se read karein
       isAvailable: map['isAvailable'] ?? true,
       variations: map['variations'] != null
           ? List<String>.from(map['variations'])
@@ -40,6 +46,8 @@ class FoodItem extends Equatable {
       'price': price,
       'category': category,
       'imageUrl': imageUrl,
+      'description': description, // 🟢 Map mein save karein
+      'restaurantAddress': restaurantAddress, // 🟢 Map mein save karein
       'isAvailable': isAvailable,
       'variations': variations,
     };
@@ -51,6 +59,8 @@ class FoodItem extends Equatable {
     double? price,
     String? category,
     String? imageUrl,
+    String? description, // 🟢 Added to copyWith
+    String? restaurantAddress, // 🟢 Added to copyWith
     bool? isAvailable,
     List<String>? variations,
   }) {
@@ -60,11 +70,23 @@ class FoodItem extends Equatable {
       price: price ?? this.price,
       category: category ?? this.category,
       imageUrl: imageUrl ?? this.imageUrl,
+      description: description ?? this.description,
+      restaurantAddress: restaurantAddress ?? this.restaurantAddress,
       isAvailable: isAvailable ?? this.isAvailable,
       variations: variations ?? this.variations,
     );
   }
 
   @override
-  List<Object?> get props => [id, name, price, category, imageUrl, isAvailable, variations];
+  List<Object?> get props => [
+    id,
+    name,
+    price,
+    category,
+    imageUrl,
+    description, // 🟢 Included in Equatable props
+    restaurantAddress, // 🟢 Included in Equatable props
+    isAvailable,
+    variations,
+  ];
 }

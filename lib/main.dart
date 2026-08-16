@@ -32,14 +32,19 @@ void main() async {
       print('✅ Using existing Firebase app!');
     }
 
-    // Regional Instance Connection
+    // 🟢 1. Regional Database Setup
+    const String rtdbUrl =
+        "https://e-fooodie-default-rtdb.asia-southeast1.firebasedatabase.app";
+
     regionalDatabase = FirebaseDatabase.instanceFor(
       app: app,
-      databaseURL: "https://e-fooodie-default-rtdb.asia-southeast1.firebasedatabase.app",
+      databaseURL: rtdbUrl,
     );
 
-    FirebaseDatabase.instance.databaseURL =
-    "https://e-fooodie-default-rtdb.asia-southeast1.firebasedatabase.app";
+    FirebaseDatabase.instance.databaseURL = rtdbUrl;
+
+    // 🟢 2. Offline Data Persistence Enable (Fast Screen Loading)
+    regionalDatabase.setPersistenceEnabled(true);
 
   } catch (e) {
     print('⚠️ Firebase initialization error: $e');
@@ -48,32 +53,26 @@ void main() async {
   runApp(const ProviderScope(child: EFoodieApp()));
 }
 
-// 🟢 EDITED: Ab yahan sirf aapki Image show hogi, bilkul bhi Icons show nahi honge
+// 🟢 Splash Screen
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return const Scaffold(
       backgroundColor: Colors.white,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Image.asset(
-              'assets/images/E-Foodie.png',
+            Image(
+              image: AssetImage('assets/images/E-Foodie.png'),
               width: 180,
               height: 180,
               fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) {
-                // Debug console mein exact error print hoga
-                print('❌ Image load error: $error');
-                // Icon ki jagah bilkul blank rakh diya hai taakay koi icon show na ho
-                return const SizedBox(width: 180, height: 180);
-              },
             ),
-            const SizedBox(height: 30),
-            const CircularProgressIndicator(
+            SizedBox(height: 30),
+            CircularProgressIndicator(
               color: Color(0xFFE21B70),
             ),
           ],
@@ -97,28 +96,17 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
   @override
   void initState() {
     super.initState();
-    _checkAuth();
+    _listenToAuthState();
   }
 
-  Future<void> _checkAuth() async {
-    final user = FirebaseAuth.instance.currentUser;
-
-    if (user != null) {
-      await _loadUserProfile(user.uid);
-    } else {
-      if (mounted) {
-        setState(() {
-          _homeWidget = const OnboardingScreen();
-          _isLoading = false;
-        });
-      }
-    }
-
+  void _listenToAuthState() {
     FirebaseAuth.instance.authStateChanges().listen((User? user) async {
       if (!mounted) return;
 
       if (user != null) {
-        setState(() => _isLoading = true);
+        if (!_isLoading) {
+          setState(() => _isLoading = true);
+        }
         await _loadUserProfile(user.uid);
       } else {
         if (mounted) {
@@ -137,7 +125,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
 
       if (!mounted) return;
 
-      if (snapshot.exists) {
+      if (snapshot.exists && snapshot.value != null) {
         final data = Map<String, dynamic>.from(snapshot.value as Map);
         final role = data['role'] ?? 'customer';
 
@@ -147,6 +135,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
           phoneNumber: data['phoneNumber'] ?? '',
           userRole: role,
         );
+
         ref.read(userProvider.notifier).setUserProfile(userProfile);
 
         if (mounted) {
@@ -175,7 +164,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
   }
 
   Widget _getDashboardByRole(String role) {
-    switch (role) {
+    switch (role.toLowerCase()) {
       case 'admin':
         return const AdminDashboardWrapper();
       case 'restaurant':

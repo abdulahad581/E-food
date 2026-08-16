@@ -1,4 +1,4 @@
-import 'dart:convert'; // 👈 Base64 decode karne ke liye lazmi hai
+import 'dart:convert'; // 👈 Base64 decode karne ke liye
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/food_item.dart';
@@ -102,7 +102,7 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 🟢 Top Badi Image (Ab Base64 Image Dikhayega)
+            // 🟢 Top Image
             _buildFoodImage(widget.foodItem.imageUrl),
 
             Padding(
@@ -143,6 +143,8 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
+
+                  // Availability Row
                   Row(
                     children: [
                       Icon(
@@ -160,6 +162,8 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
                       ),
                     ],
                   ),
+
+                  // 🟢 1. Dynamic Description Update
                   const SizedBox(height: 20),
                   const Text(
                     'Description',
@@ -171,13 +175,51 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Delicious ${widget.foodItem.name} prepared with fresh ingredients. Perfect for any occasion. Order now and enjoy!',
+                    widget.foodItem.description.isNotEmpty
+                        ? widget.foodItem.description
+                        : 'No description provided for this item.',
                     style: TextStyle(
                       fontSize: 14,
-                      color: Colors.grey[600],
+                      color: Colors.grey[700],
                       height: 1.5,
                     ),
                   ),
+
+                  // 🟢 2. Location Display Section
+                  if (widget.foodItem.restaurantAddress.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    const Text(
+                      'Restaurant Location',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF222222),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.location_on,
+                          color: Color(0xFFE21B70),
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            widget.foodItem.restaurantAddress,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Colors.grey[800],
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+
                   const SizedBox(height: 30),
 
                   // Quantity Selector
