@@ -25,17 +25,9 @@ class RestaurantMenuNotifier extends StateNotifier<List<FoodItem>> {
 
         final items = data.entries.map((entry) {
           final value = Map<String, dynamic>.from(entry.value);
-          return FoodItem(
-            id: entry.key,
-            name: value['name'] ?? '',
-            price: (value['price'] ?? 0.0).toDouble(),
-            category: value['category'] ?? '',
-            imageUrl: value['imageUrl'] ?? '',
-            isAvailable: value['isAvailable'] ?? true,
-            variations: value['variations'] != null
-                ? List<String>.from(value['variations'])
-                : null,
-          );
+          // 🟢 FIX 1: FoodItem.fromMap use karein aur id map me set karein
+          value['id'] = entry.key;
+          return FoodItem.fromMap(value);
         }).toList();
 
         print('✅ Menu items loaded: ${items.length}');
@@ -49,8 +41,24 @@ class RestaurantMenuNotifier extends StateNotifier<List<FoodItem>> {
 
   Future<void> addFoodItem(FoodItem item) async {
     if (_restaurantId == null) return;
-    print('➕ Adding item: ${item.name}');
+    print('➕ Adding item: ${item.name} with description: ${item.description}');
+    // 🟢 FIX 2: Entire item.toMap() database me save hoga (With description & address)
     await RTDBService.addMenuItem(_restaurantId!, item.id, item.toMap());
+  }
+
+  // 🟢 FIX 3: Update Item Method Add Kiya Hai
+  Future<void> updateFoodItem(FoodItem updatedItem) async {
+    if (_restaurantId == null) return;
+    print('✏️ Updating item: ${updatedItem.id}');
+
+    // Local State Update
+    state = [
+      for (final item in state)
+        if (item.id == updatedItem.id) updatedItem else item,
+    ];
+
+    // Database Update
+    await RTDBService.updateMenuItem(_restaurantId!, updatedItem.id, updatedItem.toMap());
   }
 
   Future<void> deleteFoodItem(String id) async {

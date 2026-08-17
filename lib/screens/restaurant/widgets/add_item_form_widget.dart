@@ -2,11 +2,127 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:e_fooodie/screens/restaurant/widgets/add_item_form_widget.dart';
 import 'package:e_fooodie/providers/restaurant/restaurant_menu_provider.dart';
+import 'package:e_fooodie/models/food_item.dart';
 
 import '../tabs/manage_menu_tab.dart';
 
 class ManageMenuTab extends ConsumerWidget {
   const ManageMenuTab({super.key});
+
+  // 🟢 Edit Dialog / Sheet Functionality
+  void _showEditBottomSheet(BuildContext context, WidgetRef ref, FoodItem item) {
+    final nameController = TextEditingController(text: item.name);
+    final priceController = TextEditingController(text: item.price.toString());
+    final categoryController = TextEditingController(text: item.category);
+    final descriptionController = TextEditingController(text: item.description);
+    final addressController = TextEditingController(text: item.restaurantAddress);
+    final imageController = TextEditingController(text: item.imageUrl);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+            top: 20,
+            left: 20,
+            right: 20,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Edit Food Item ✏️',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.pop(context),
+                    )
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(labelText: 'Item Name', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: priceController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Price (\$)', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: categoryController,
+                  decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: imageController,
+                  decoration: const InputDecoration(labelText: 'Image Link/URL', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 10),
+                // 🟢 Description Field (Auto-Filled)
+                TextField(
+                  controller: descriptionController,
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Description', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: addressController,
+                  decoration: const InputDecoration(labelText: 'Restaurant Address', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFE21B70),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onPressed: () {
+                      final updatedItem = item.copyWith(
+                        name: nameController.text.trim(),
+                        price: double.tryParse(priceController.text.trim()) ?? item.price,
+                        category: categoryController.text.trim(),
+                        imageUrl: imageController.text.trim(),
+                        description: descriptionController.text.trim(), // 🟢 Updated Description
+                        restaurantAddress: addressController.text.trim(),
+                      );
+
+                      // 🟢 Provider Mein Update Call Karein
+                      ref.read(restaurantMenuProvider.notifier).updateFoodItem(updatedItem);
+
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Item updated successfully! 🎉'),
+                          backgroundColor: Color(0xFF2ECC71),
+                        ),
+                      );
+                    },
+                    child: const Text('Update Item', style: TextStyle(color: Colors.white, fontSize: 16)),
+                  ),
+                )
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -81,7 +197,7 @@ class ManageMenuTab extends ConsumerWidget {
                         ),
                         const SizedBox(width: 12),
 
-                        // ✅ Basic Details (Name, Price, Category)
+                        // ✅ Basic Details
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -112,6 +228,17 @@ class ManageMenuTab extends ConsumerWidget {
                               ),
                             ],
                           ),
+                        ),
+
+                        // 🟢 EDIT BUTTON (Added)
+                        IconButton(
+                          icon: const Icon(
+                            Icons.edit_outlined,
+                            color: Color(0xFF2980B9),
+                          ),
+                          onPressed: () {
+                            _showEditBottomSheet(context, ref, item);
+                          },
                         ),
 
                         // ✅ Availability Toggle
@@ -168,7 +295,7 @@ class ManageMenuTab extends ConsumerWidget {
                       ],
                     ),
 
-                    // 🟢 1. Item Description Section
+                    // 🟢 Item Description Section
                     if (item.description.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       const Divider(height: 12),
@@ -184,7 +311,7 @@ class ManageMenuTab extends ConsumerWidget {
                       ),
                     ],
 
-                    // 🟢 2. Restaurant Location Section
+                    // 🟢 Restaurant Location Section
                     if (item.restaurantAddress.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Row(
